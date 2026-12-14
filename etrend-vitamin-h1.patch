@@ -1,0 +1,108 @@
+diff -ru a/assets/css/custom.css b/assets/css/custom.css
+--- a/assets/css/custom.css	2026-12-14 11:36:38.445302132 +0000
++++ b/assets/css/custom.css	2026-12-14 11:36:44.537694492 +0000
+@@ -5071,4 +5071,14 @@
+ }
+ .wishlist-products-container .sort-by-row a.select-list:hover {
+ 	color: #fff;
+-}
+\ No newline at end of file
++}
++
++/* H1 unique de la page d'accueil (SEO) */
++#index .home-h1 {
++    font-size: 1.125rem;
++    font-weight: 600;
++    text-align: center;
++    margin: 1.25rem auto 1rem;
++    max-width: 900px;
++    line-height: 1.4;
++}
+diff -ru a/modules/ps_supplierlist/views/templates/hook/ps_supplierlist.tpl b/modules/ps_supplierlist/views/templates/hook/ps_supplierlist.tpl
+--- a/modules/ps_supplierlist/views/templates/hook/ps_supplierlist.tpl	2026-12-14 11:32:06.526024162 +0000
++++ b/modules/ps_supplierlist/views/templates/hook/ps_supplierlist.tpl	2026-12-14 11:32:06.580706064 +0000
+@@ -25,11 +25,11 @@
+ 
+ <div id="search_filters_suppliers">
+   <section class="facet">
+-    <h1 class="h6 text-uppercase facet-label">
++    <p class="h6 text-uppercase facet-label">
+       {if $display_link_supplier}<a href="{$page_link}" title="{l s='Suppliers' d='Shop.Theme.Catalog'}">{/if}
+         {l s='Suppliers' d='Shop.Theme.Catalog'}
+       {if $display_link_supplier}</a>{/if}
+-    </h1>
++    </p>
+     <div>
+       {if $suppliers}
+         {include file="module:ps_supplierlist/views/templates/_partials/$supplier_display_type.tpl" suppliers=$suppliers}
+diff -ru a/templates/_partials/header.tpl b/templates/_partials/header.tpl
+--- a/templates/_partials/header.tpl	2026-12-14 11:32:06.501426733 +0000
++++ b/templates/_partials/header.tpl	2026-12-14 11:36:38.484402447 +0000
+@@ -57,11 +57,11 @@
+     <div class="header-top">
+         <div class="container">
+             <div class="hidden-sm-down" id="_desktop_logo">
+-                <h1 class="header-logo">
++                <div class="header-logo">
+                     <a href="{$urls.base_url}">
+                         <img class="logo" src="{$shop.logo}" alt="{$shop.name}">
+                     </a>
+-                </h1>
++                </div>
+             </div>
+             {hook h='displayTop'}
+             <div class="clearfix"></div>
+diff -ru a/templates/catalog/_partials/miniatures/category.tpl b/templates/catalog/_partials/miniatures/category.tpl
+--- a/templates/catalog/_partials/miniatures/category.tpl	2026-12-14 11:32:06.518172910 +0000
++++ b/templates/catalog/_partials/miniatures/category.tpl	2026-12-14 11:32:06.580506301 +0000
+@@ -34,7 +34,7 @@
+                 </div>
+             {/if}
+             <div class="category-desc">
+-                <h1 class="h1">{$category.name}</h1>
++                <h2 class="h1">{$category.name}</h2>
+                 {if $category.description}
+                     <div id="category-description" class="text-muted">{$category.description nofilter}</div>
+                 {/if}
+@@ -42,6 +42,6 @@
+         </div>
+     </div>
+     <div class="text-xs-center hidden-md-up">
+-        <h1 class="h1">{$category.name}</h1>
++        <h2 class="h1">{$category.name}</h2>
+     </div>
+ {/block}
+diff -ru a/templates/catalog/_partials/miniatures/product.tpl b/templates/catalog/_partials/miniatures/product.tpl
+--- a/templates/catalog/_partials/miniatures/product.tpl	2026-12-14 11:32:06.510327325 +0000
++++ b/templates/catalog/_partials/miniatures/product.tpl	2026-12-14 11:32:06.580456783 +0000
+@@ -77,8 +77,8 @@
+                 </div>
+                 <div class="product-description">
+                     {block name='product_name'}
+-                        <h1 class="h3 product-title" itemprop="name"><a
+-                                href="{$product.url}">{$product.name|truncate:30:'...'}</a></h1>
++                        <h3 class="h3 product-title" itemprop="name"><a
++                                href="{$product.url}">{$product.name|truncate:30:'...'}</a></h3>
+                         {/block}
+                         {block name='product_description_short'}
+                         <div class="product-short-desc" id="product-description-short-{$product.id}"
+diff -ru a/templates/index.tpl b/templates/index.tpl
+--- a/templates/index.tpl	2026-12-14 11:36:38.380846714 +0000
++++ b/templates/index.tpl	2026-12-14 11:36:38.484546743 +0000
+@@ -26,7 +26,15 @@
+ 
+     {block name='page_content_container'}
+       <section id="content" class="page-home">
+-        {block name='page_content_top'}{/block}
++        {block name='page_content_top'}
++          <h1 class="home-h1">
++            {if $language.iso_code == 'nl'}
++              Apotheek online Pharmanovea : lage prijzen, vandaag besteld en morgen geleverd in België, gratis levering vanaf 50€
++            {else}
++              Pharmacie en ligne Pharmanovea : médicaments et parapharmacie à prix bas, livraison 24-72h gratuite dès 50€
++            {/if}
++          </h1>
++        {/block}
+ 
+         {block name='page_content'}
+           {block name='hook_home'}
