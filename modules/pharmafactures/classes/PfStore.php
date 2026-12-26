@@ -47,7 +47,6 @@ class PfStore
             "CREATE TABLE IF NOT EXISTS `{$p}pharmafact_month` (
                 `period` CHAR(7) NOT NULL,
                 `pharmacy_amount` DECIMAL(12,2) NULL,
-                `mollie_invoice` DECIMAL(12,2) NULL,
                 `note` TEXT NULL,
                 `closed` TINYINT(1) NOT NULL DEFAULT 0,
                 PRIMARY KEY (`period`)
@@ -87,7 +86,7 @@ class PfStore
             'SELECT * FROM `' . _DB_PREFIX_ . 'pharmafact_month` WHERE `period` = "' . pSQL($period) . '"'
         );
 
-        return $row ?: ['period' => $period, 'pharmacy_amount' => null, 'mollie_invoice' => null, 'note' => '', 'closed' => 0];
+        return $row ?: ['period' => $period, 'pharmacy_amount' => null, 'note' => '', 'closed' => 0];
     }
 
     public static function saveMonth($period, array $data)
@@ -98,8 +97,8 @@ class PfStore
         };
 
         return Db::getInstance()->execute(
-            'REPLACE INTO `' . _DB_PREFIX_ . 'pharmafact_month` (`period`, `pharmacy_amount`, `mollie_invoice`, `note`, `closed`) VALUES ("'
-            . pSQL($period) . '", ' . $num($m['pharmacy_amount']) . ', ' . $num($m['mollie_invoice']) . ', "'
+            'REPLACE INTO `' . _DB_PREFIX_ . 'pharmafact_month` (`period`, `pharmacy_amount`, `note`, `closed`) VALUES ("'
+            . pSQL($period) . '", ' . $num($m['pharmacy_amount']) . ', "'
             . pSQL((string) $m['note'], true) . '", ' . (int) $m['closed'] . ')'
         );
     }
@@ -239,13 +238,13 @@ class PfStore
         );
     }
 
-    /** Mouvements cumulés d'un compte jusqu'à la fin du mois, frais déduits. */
-    public static function getBalance($provider, $period)
+    /** Remboursement du même montant déjà connu pour cette commande. */
+    public static function hasRefund($idOrder, $amount)
     {
-        return (float) Db::getInstance()->getValue(
-            'SELECT SUM(`amount` - `fee`) FROM `' . _DB_PREFIX_ . 'pharmafact_payment` WHERE `provider` = "' . pSQL($provider)
-            . '" AND `date_payment` <= "' . pSQL(date('Y-m-t', strtotime($period . '-01'))) . '"'
-        ) + (float) Configuration::get('PHARMAFACT_OPEN_' . Tools::strtoupper($provider));
+        return (bool) Db::getInstance()->getValue(
+            'SELECT `id_payment` FROM `' . _DB_PREFIX_ . 'pharmafact_payment` WHERE `kind` = "remboursement" AND `id_order` = ' . (int) $idOrder
+            . ' AND `amount` = ' . number_format((float) $amount, 2, '.', '')
+        );
     }
 
     // --- Commandes et factures PrestaShop (lecture seule) --------------------

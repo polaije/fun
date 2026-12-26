@@ -15,7 +15,6 @@ if (!defined('_PS_VERSION_')) {
 require_once __DIR__ . '/classes/PfStore.php';
 require_once __DIR__ . '/classes/PfEngine.php';
 require_once __DIR__ . '/classes/PfImporter.php';
-require_once __DIR__ . '/classes/PfMollie.php';
 require_once __DIR__ . '/classes/PfReport.php';
 
 class PharmaFactures extends Module
@@ -26,7 +25,7 @@ class PharmaFactures extends Module
     {
         $this->name = 'pharmafactures';
         $this->tab = 'administration';
-        $this->version = '1.0.0';
+        $this->version = '1.1.0';
         $this->author = 'Pharmanovea';
         $this->need_instance = 0;
         $this->bootstrap = true;
@@ -50,7 +49,6 @@ class PharmaFactures extends Module
             $tab = new Tab($id);
             $tab->delete();
         }
-        Configuration::deleteByName('PHARMAFACT_MOLLIE_TOKEN');
 
         return parent::uninstall();
     }

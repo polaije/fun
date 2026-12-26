@@ -44,9 +44,6 @@ class PfReport
         foreach ($r['adjustments'] as $a) {
             $put(['', 'regularisation', '', '', '', self::safe($a['label']), self::num(PfEngine::cents($a['amount'])), '', '', $a['period'], '']);
         }
-        if ($r['mollie_invoice'] !== null) {
-            $put(['', 'facture mollie', '', '', '', 'Facture de frais Mollie', self::num($r['mollie_invoice']), '', '', $r['period'], '']);
-        }
         if ($r['pharmacy'] !== null) {
             $put(['', 'pharmacie', '', '', '', 'Facture ventes internet', self::num($r['pharmacy']), '', '', $r['period'], '']);
         }
@@ -90,8 +87,9 @@ class PfReport
         $html .= '</tr>';
         foreach ($r['providers'] as $p) {
             $html .= "<tr><td width=\"25%\" $td>" . self::h($p['name']) . '</td>';
-            foreach ([$p['paiement'], $p['remboursement'], $p['sales'], $p['fees'], $p['retrait']] as $c) {
-                $html .= "<td width=\"15%\" $right $td>" . $e($c) . '</td>';
+            // L'export Mollie ne donne pas les frais : un tiret, pas un zéro trompeur.
+            foreach ([$e($p['paiement']), $e($p['remboursement']), $e($p['sales']), $p['fees'] ? $e($p['fees']) : '–', $e($p['retrait'])] as $c) {
+                $html .= "<td width=\"15%\" $right $td>" . $c . '</td>';
             }
             $html .= '</tr>';
         }
@@ -108,9 +106,6 @@ class PfReport
         $line('Total du site', PfEngine::euro($r['total']), true);
         $line('Facture « ventes internet » de la pharmacie', $r['pharmacy'] === null ? 'non encodée' : PfEngine::euro($r['pharmacy']));
         $line('Différence', $r['diff'] === null ? '' : PfEngine::euro($r['diff']), true);
-        if ($r['mollie_invoice'] !== null) {
-            $line('Facture de frais Mollie', PfEngine::euro($r['mollie_invoice']));
-        }
         $html .= '</table>';
         if ($r['month']['note']) {
             $html .= '<p>' . nl2br(self::h($r['month']['note'])) . '</p>';
@@ -124,7 +119,10 @@ class PfReport
                 continue;
             }
             $html .= '<h2 style="font-size:11pt">Mouvements ' . self::h($name) . '</h2><table cellpadding="3"><thead><tr>';
-            $cols = [['Date', 11], ['Commande', 11], ['Facture', 11], ['Nom', 31], ['Montant', 12], ['Frais', 11], ['Net', 13]];
+            $withFees = $r['providers'][$key]['fees'] !== 0;
+            $cols = $withFees
+                ? [['Date', 11], ['Commande', 11], ['Facture', 11], ['Nom', 31], ['Montant', 12], ['Frais', 11], ['Net', 13]]
+                : [['Date', 11], ['Commande', 11], ['Facture', 11], ['Nom', 51], ['Montant', 16]];
             foreach ($cols as $i => $c) {
                 $html .= '<td width="' . $c[1] . '%" ' . ($i > 3 ? $right : '') . " $th>" . $c[0] . '</td>';
             }
@@ -138,13 +136,17 @@ class PfReport
                 $o = isset($r['orders'][(int) $p['id_order']]) ? $r['orders'][(int) $p['id_order']] : null;
                 $cells = [date('d/m/Y', strtotime($p['date_payment'])), $p['id_order'], $o ? $o['invoice_numbers'] : '', $p['label'], PfEngine::euro($amount), PfEngine::euro($fee), PfEngine::euro($amount - $fee)];
                 $html .= '<tr nobr="true">';
-                foreach ($cells as $i => $v) {
+                foreach (array_slice($cells, 0, count($cols)) as $i => $v) {
                     $html .= '<td width="' . $cols[$i][1] . '%" ' . ($i > 3 ? $right : '') . " $td>" . self::h($v) . '</td>';
                 }
                 $html .= '</tr>';
             }
-            $html .= '<tr><td width="64%"><b>Mouvement du mois</b></td><td width="12%" ' . $right . '><b>' . $e($sum[0]) . '</b></td><td width="11%" ' . $right . '><b>' . $e($sum[1])
-                . '</b></td><td width="13%" ' . $right . '><b>' . $e($sum[0] - $sum[1]) . '</b></td></tr></table>';
+            $totals = $withFees ? [[12, $sum[0]], [11, $sum[1]], [13, $sum[0] - $sum[1]]] : [[16, $sum[0]]];
+            $html .= '<tr><td width="' . ($withFees ? 64 : 84) . '%"><b>Mouvement du mois</b></td>';
+            foreach ($totals as $t) {
+                $html .= '<td width="' . $t[0] . '%" ' . $right . '><b>' . $e($t[1]) . '</b></td>';
+            }
+            $html .= '</tr></table>';
         }
 
         return $html;

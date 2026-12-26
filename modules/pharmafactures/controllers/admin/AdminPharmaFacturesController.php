@@ -63,7 +63,7 @@ class AdminPharmaFacturesController extends ModuleAdminController
             $handlers = [
                 'month' => 'saveMonth', 'close' => 'closeMonth', 'reopen' => 'reopenMonth', 'adjust' => 'addAdjust', 'adjust_delete' => 'deleteAdjust',
                 'payment' => 'savePaymentForm', 'payment_delete' => 'deletePaymentForm', 'link' => 'linkPayment', 'import' => 'importFile',
-                'mollie' => 'syncMollie', 'settings' => 'saveSettings',
+                'settings' => 'saveSettings',
             ];
             if (isset($handlers[$action])) {
                 $this->{$handlers[$action]}();
@@ -99,7 +99,6 @@ class AdminPharmaFacturesController extends ModuleAdminController
         $this->mustBeOpen($this->period);
         PfStore::saveMonth($this->period, [
             'pharmacy_amount' => $this->amount('pharmacy_amount', true),
-            'mollie_invoice' => $this->amount('mollie_invoice', true),
             'note' => trim((string) Tools::getValue('note')),
         ]);
         $this->done('Mois enregistré.');
@@ -236,17 +235,6 @@ class AdminPharmaFacturesController extends ModuleAdminController
         $this->done($this->describe($importer->importFile($f['tmp_name'])), 'import');
     }
 
-    private function syncMollie()
-    {
-        $token = Configuration::get('PHARMAFACT_MOLLIE_TOKEN');
-        if (!$token) {
-            throw new Exception('Encode d\'abord le jeton Mollie dans les réglages.');
-        }
-        $this->mustBeOpen($this->period);
-        $mollie = new PfMollie($token);
-        $this->done($this->describe($mollie->sync($this->period, new PfImporter())), 'import');
-    }
-
     private function describe(array $r)
     {
         $s = 'Fichier ' . $r['format'] . ' : ' . $r['added'] . ' ligne(s) ajoutée(s), ' . $r['known'] . ' déjà connue(s), ' . $r['completed'] . ' ligne(s) encodée(s) à la main complétée(s).';
@@ -266,19 +254,7 @@ class AdminPharmaFacturesController extends ModuleAdminController
 
     private function saveSettings()
     {
-        foreach (PfStore::PROVIDERS as $key => $unused) {
-            Configuration::updateValue('PHARMAFACT_OPEN_' . Tools::strtoupper($key), (float) $this->amount('open_' . $key, true));
-        }
         Configuration::updateValue('PHARMAFACT_TOLERANCE', abs((float) $this->amount('tolerance', true)));
-        $token = trim((string) Tools::getValue('mollie_token'));
-        if (Tools::getValue('mollie_token_delete')) {
-            Configuration::deleteByName('PHARMAFACT_MOLLIE_TOKEN');
-        } elseif ($token !== '') {
-            if (strncmp($token, 'access_', 7) !== 0) {
-                throw new Exception('Le jeton doit commencer par « access_ ». Une clé API live_ ne donne pas accès aux frais.');
-            }
-            Configuration::updateValue('PHARMAFACT_MOLLIE_TOKEN', pSQL($token));
-        }
         $this->done('Réglages enregistrés.');
     }
 
@@ -308,10 +284,6 @@ class AdminPharmaFacturesController extends ModuleAdminController
         }
 
         $r = PfEngine::compute($this->period);
-        $balances = [];
-        foreach (PfStore::PROVIDERS as $key => $unused) {
-            $balances[$key] = PfEngine::cents(PfStore::getBalance($key, $this->period));
-        }
         $edit = null;
         if ($this->view === 'paiements') {
             $edit = PfStore::getPayment((int) Tools::getValue('modifier')) ?: $this->prefill();
@@ -324,10 +296,6 @@ class AdminPharmaFacturesController extends ModuleAdminController
         for ($i = -12; $i <= 12; ++$i) {
             $p = PfStore::shiftPeriod($this->period, $i);
             $months[$p] = PfEngine::monthName($p);
-        }
-        $open = [];
-        foreach (PfStore::PROVIDERS as $key => $unused) {
-            $open[$key] = (float) Configuration::get('PHARMAFACT_OPEN_' . Tools::strtoupper($key));
         }
         $this->context->smarty->assign([
             'r' => $r,
@@ -345,12 +313,9 @@ class AdminPharmaFacturesController extends ModuleAdminController
             'order_url' => $this->context->link->getAdminLink('AdminOrders') . '&vieworder&id_order=',
             'provider_names' => PfStore::PROVIDERS,
             'kind_names' => PfStore::KINDS,
-            'balances' => $balances,
             'edit' => $edit,
             'closed' => (bool) $r['month']['closed'],
             'can_edit' => $this->access('edit') && !$r['month']['closed'],
-            'has_token' => (bool) Configuration::get('PHARMAFACT_MOLLIE_TOKEN'),
-            'open_balances' => $open,
             'tolerance' => PfEngine::tolerance(),
         ]);
         $this->content .= $this->context->smarty->fetch(_PS_MODULE_DIR_ . 'pharmafactures/views/templates/admin/page.tpl');

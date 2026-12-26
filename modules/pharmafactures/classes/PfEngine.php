@@ -16,7 +16,7 @@ class PfEngine
     {
         $t = Configuration::get('PHARMAFACT_TOLERANCE');
 
-        return self::cents($t === false || $t === null || $t === '' ? 1 : $t);
+        return self::cents($t === false || $t === null || $t === '' ? 2 : $t);
     }
 
     public static function compute($period)
@@ -49,7 +49,6 @@ class PfEngine
         $total = $site + $adjust;
         $pharmacy = $month['pharmacy_amount'] === null ? null : self::cents($month['pharmacy_amount']);
         $diff = $pharmacy === null ? null : $total - $pharmacy;
-        $mollieInvoice = $month['mollie_invoice'] === null ? null : self::cents($month['mollie_invoice']);
 
         $orders = self::reviewOrders($period, $payments);
 
@@ -71,8 +70,6 @@ class PfEngine
             'diff' => $diff,
             'status' => $status,
             'fees' => array_sum(array_column($providers, 'fees')),
-            'mollie_invoice' => $mollieInvoice,
-            'mollie_diff' => $mollieInvoice === null ? null : $providers['mollie']['fees'] - $mollieInvoice,
             'orders' => $orders['lines'],
             'alerts' => $orders['alerts'],
             'unmatched' => $orders['unmatched'],

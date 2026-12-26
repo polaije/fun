@@ -21,6 +21,7 @@ class PfImporter
             'name' => ['consumer name', 'naam consument', 'nom du consommateur', 'nom du client', 'customer name', 'nom consommateur'],
             'settled' => ['settlement amount', 'uitbetalingsbedrag', 'payout amount', 'montant du reglement', 'montant regle', 'montant du versement', 'montant de paiement'],
             'type' => ['transaction type', 'transactietype', 'type de transaction'],
+            'refunded' => ['amount refunded', 'refunded amount', 'terugbetaald bedrag', 'bedrag terugbetaald', 'montant rembourse'],
         ],
         'paypal' => [
             'date' => ['date', 'datum'],
@@ -185,7 +186,8 @@ class PfImporter
     private function importMollie(array $map, array $rows)
     {
         $date = $this->dateParser($rows, $map['date']);
-        $fees = false;
+        $refundRows = false;
+        $refunds = [];
         foreach ($rows as $i => $r) {
             $line = $i + 2;
             $status = self::normalize(self::cell($r, $map, 'status'));
@@ -218,19 +220,37 @@ class PfImporter
                 $payment['kind'] = 'paiement';
             } elseif (preg_match('/invoice|factu|fee|kosten|frais|withheld|ingehouden/', $method . ' ' . self::normalize($desc))) {
                 $payment = array_merge($payment, ['kind' => 'frais', 'amount' => 0, 'fee' => -$amount, 'label' => $desc ?: 'Frais Mollie']);
-                $fees = true;
             } else {
                 $payment['kind'] = 'remboursement';
             }
             if (in_array($payment['kind'], ['paiement', 'remboursement'], true)) {
                 $payment['id_order'] = PfStore::findOrderByTransaction($ref) ?: PfStore::findOrderInText($desc, $amount);
             }
+            if ($payment['kind'] === 'remboursement') {
+                $refundRows = true;
+            }
+            $refunded = self::parseAmount(self::cell($r, $map, 'refunded'));
+            if ($payment['kind'] === 'paiement' && $refunded) {
+                $refunds[] = array_merge($payment, ['kind' => 'remboursement', 'amount' => -abs($refunded), 'external_ref' => '', 'label' => 'Remb. ' . $payment['label']]);
+            }
             $this->store($payment);
         }
-        if ($fees) {
-            $this->result['warnings'][] = 'Le fichier contient une ligne de frais globale. Si les frais sont déjà encodés paiement par paiement, supprime cette ligne « Frais seuls ».';
-        } else {
-            $this->result['warnings'][] = 'Ce fichier Mollie ne contient pas les frais. Utilise la récupération automatique Mollie pour les obtenir paiement par paiement.';
+        if ($refundRows) {
+            return;
+        }
+        // Export sans lignes de remboursement : seul le montant remboursé est donné, sur la ligne du paiement.
+        $dated = 0;
+        foreach ($refunds as $refund) {
+            $known = $refund['id_order'] ? PfStore::hasRefund($refund['id_order'], $refund['amount']) : PfStore::findIdentical($refund);
+            if ($known) {
+                ++$this->result['known'];
+                continue;
+            }
+            $this->store($refund);
+            ++$dated;
+        }
+        if ($dated) {
+            $this->result['warnings'][] = $dated . ' remboursement(s) sans date dans ce fichier : ils sont mis au jour du paiement. Change leur mois dans l\'onglet Paiements si besoin.';
         }
     }
 
@@ -317,21 +337,18 @@ class PfImporter
                 $this->result['skipped'][] = "ligne $line : montant ou mois illisible";
                 continue;
             }
-            if (in_array($type, ['pharmacie', 'regularisation', 'facture mollie'], true)) {
+            if (in_array($type, ['pharmacie', 'regularisation'], true)) {
                 if (PfStore::isClosed($period)) {
                     $this->result['skipped'][] = "ligne $line : le mois $period est clôturé";
                     continue;
                 }
-                $field = $type === 'pharmacie' ? 'pharmacy_amount' : 'mollie_invoice';
                 $month = PfStore::getMonth($period);
-                if ($type !== 'regularisation' && $month[$field] !== null && PfEngine::cents($month[$field]) === PfEngine::cents($amount)) {
+                if ($type === 'pharmacie' && $month['pharmacy_amount'] !== null && PfEngine::cents($month['pharmacy_amount']) === PfEngine::cents($amount)) {
                     ++$this->result['known'];
                     continue;
                 }
                 if ($type === 'pharmacie') {
                     PfStore::saveMonth($period, ['pharmacy_amount' => $amount]);
-                } elseif ($type === 'facture mollie') {
-                    PfStore::saveMonth($period, ['mollie_invoice' => $amount]);
                 } else {
                     $same = array_filter(PfStore::getAdjustments($period), function ($a) use ($get, $amount) {
                         return $a['label'] === $get('nom') && PfEngine::cents($a['amount']) === PfEngine::cents($amount);
