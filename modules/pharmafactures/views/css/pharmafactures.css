@@ -1,0 +1,24 @@
+.pf .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pf-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 15px; }
+.pf-head h2 { margin: 0 8px; font-size: 22px; min-width: 190px; text-align: center; }
+.pf-head .pf-right { margin-left: auto; display: flex; gap: 8px; }
+.pf-result { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 40px; padding: 18px 20px; margin-bottom: 20px; background: #fff; border: 1px solid #d3d8db; border-left-width: 6px; border-radius: 5px; }
+.pf-result.ok { border-left-color: #72c279; }
+.pf-result.ecart { border-left-color: #e08f95; }
+.pf-result.attente { border-left-color: #fbbb22; }
+.pf-result .pf-figure span { display: block; color: #6c868e; }
+.pf-result .pf-figure strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.pf-result .pf-verdict { flex: 1 1 260px; font-size: 15px; }
+.pf tr.pf-total td { font-weight: bold; border-top: 2px solid #bbcdd2; }
+.pf .pf-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.pf .pf-inline > div { flex: 0 1 auto; }
+.pf .pf-inline label { display: block; font-weight: normal; margin-bottom: 3px; }
+.pf .pf-inline .form-control, .pf .pf-inline input[type="text"], .pf .pf-inline input[type="number"], .pf .pf-inline input[type="date"], .pf .pf-inline select { width: auto; min-width: 110px; max-width: 260px; }
+.pf .pf-inline input[type="date"], .pf .pf-inline input[type="number"] { height: 31px; padding: 5px 8px; border: 1px solid #c7d6db; border-radius: 3px; background: #f5f8f9; }
+.pf .pf-inline .pf-wide input { min-width: 260px; }
+.pf form.pf-mini { display: inline-block; margin: 0; }
+.pf .pf-flag { display: block; }
+.pf .pf-flag.danger { color: #b3202a; }
+.pf .pf-flag.warning { color: #8a5a00; }
+.pf .pf-flag.info { color: #6c868e; }
+.pf .table-responsive { overflow-x: auto; }
